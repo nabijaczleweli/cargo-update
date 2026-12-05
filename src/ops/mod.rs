@@ -1833,6 +1833,7 @@ pub fn update_index<W: Write, A: AsRef<str>, I: Iterator<Item = A>>(index_repo: 
                     }
                     conn.ssl_options(CurlSslOpt::new().no_revoke(!http.check_revoke)).map_err(|e| format!("ssl_options: {}", e))?;
                     conn.useragent(concat!("cargo-update/", crate_version!())).map_err(|e| format!("useragent: {}", e))?;
+                    conn.follow_location(true).map_err(|e| format!("follow_location: {}", e))?;
                     c.0 = Some(sucker.add2(conn).map_err(|e| format!("add2: {}", e))?);
                 }
                 while sucker.perform().map_err(|e| format!("perform: {}", e))? > 0 {
