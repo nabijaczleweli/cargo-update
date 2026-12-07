@@ -668,7 +668,8 @@ impl GitRepoPackage {
                     match r.find_reference("HEAD")
                         .map_err(|e| panic!("No HEAD in {}: {}", clone_dir.display(), e))
                         .unwrap()
-                        .symbolic_target() {
+                        .symbolic_target()
+                        .expect("non-UTF-8 default branch") {
                         Some(ht) => (ht["refs/heads/".len()..].to_string().into(), "+HEAD:refs/remotes/origin/HEAD".into()),
                         None => {
                             // Versions up to v4.0.0 (well, 59be1c0de283dabce320a860a3d533d00910a6a9, but who's counting)
