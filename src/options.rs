@@ -140,6 +140,7 @@ impl Options {
                         arg!(-J --"recursive-jobs" [JOBS])
                             .help(format!("Build up to JOBS crates at once on up to JOBS CPUs. {} if empty.", nproc))
                             .required(false)
+                            .default_missing_value("")
                             .value_parser(JobsParser("", nproc)),
                         Arg::new("cargo_install_opts")
                             .long("__cargo_install_opts")
