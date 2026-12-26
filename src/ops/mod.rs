@@ -2121,6 +2121,51 @@ pub fn get_index_url(crates_file: &Path, registry: &str, registries_crates_io_pr
         })
 }
 
+/// Whether `source_name` is the end of a `[source.crates-io] replace-with` chain
+/// in the config file parallel to `crates_file`.
+///
+/// Such a source is a mirror of crates.io rather than a genuinely separate
+/// registry: `cargo-binstall` can still be used to install prebuilt binaries
+/// for these packages, unlike packages from custom registries.
+pub fn is_crates_io_replacement(crates_file: &Path, source_name: &str) -> bool {
+    let mut config_file = crates_file.with_file_name("config");
+    let cfg = match fs::read_to_string(&config_file).or_else(|_| {
+        config_file.set_file_name("config.toml");
+        fs::read_to_string(&config_file)
+    }) {
+        Ok(s) => match s.parse::<toml::Value>() {
+            Ok(v) => v,
+            Err(_) => return false,
+        },
+        Err(_) => return false,
+    };
+
+    let replacements = match cfg.get("source").and_then(|v| v.as_table()) {
+        Some(t) => t,
+        None => return false,
+    };
+    let mut cur = match replacements.get("crates-io")
+                                     .and_then(|v| v.get("replace-with"))
+                                     .and_then(|v| v.as_str()) {
+        Some(s) => s,
+        None => return false,
+    };
+
+    // Guard against cycles in user config
+    for _ in 0..32 {
+        if cur == source_name {
+            return true;
+        }
+        cur = match replacements.get(cur)
+                                .and_then(|v| v.get("replace-with"))
+                                .and_then(|v| v.as_str()) {
+            Some(next) => next,
+            None => return false,
+        };
+    }
+    false
+}
+
 /// Based on
 /// https://github.com/rust-lang/cargo/blob/bb28e71202260180ecff658cd0fa0c7ba86d0296/src/cargo/sources/git/utils.rs#L344
 /// and
