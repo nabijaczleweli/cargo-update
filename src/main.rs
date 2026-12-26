@@ -270,16 +270,33 @@ fn actual_main() -> Result<(), i32> {
                                 save_cargo_update_exec(package.version.as_ref().unwrap());
                             }
 
-                            let registry_name = match registry_urls.iter().find(|(_, pkg_names)| pkg_names.contains(&package.name)) {
-                                Some(u) => &(u.0).2,
+                            let (registry_url, sparse, registry_name) = match registry_urls.iter().find(|(_, pkg_names)| pkg_names.contains(&package.name)) {
+                                Some(u) => (&u.0.0, u.0.1, &u.0.2),
                                 None => {
                                     panic!("Couldn't find registry URL for package {} (please report to http://github.com/nabijaczleweli/cargo-update)",
                                            &package.name[..])
                                 }
                             };
+                            // `cargo install --registry <name>` looks up `[registries.<name>]`,
+                            // whereas source replacement defines `[source.<name>]`. Inject the
+                            // resolved index so mirrors work without duplicating the URL in
+                            // `~/.cargo/config.toml` (see #352).
+                            let registry_index_config = if registry_name == "crates-io" {
+                                vec![]
+                            } else {
+                                let index = if sparse {
+                                    format!("sparse+{}", registry_url)
+                                } else {
+                                    registry_url.to_string()
+                                };
+                                vec!["--config".to_string(),
+                                     format!("registries.{}.index={:?}", registry_name, index)]
+                            };
+                            let is_crates_io_mirror = registry_name == "crates-io" ||
+                                cargo_update::ops::is_crates_io_replacement(&crates_file, registry_name);
                             let install_res = {
                                     let cfg = configuration.get(&package.name);
-                                    if !opts.install_cargo.0 && registry_name == "crates-io" && opts.cargo_install_args.is_empty() &&
+                                    if !opts.install_cargo.0 && is_crates_io_mirror && opts.cargo_install_args.is_empty() &&
                                        (cfg == None || cfg == Some(&Default::default())) {
                                             jobserverise(Command::new("cargo-binstall"))
                                                 .arg("--roots")
@@ -309,6 +326,7 @@ fn actual_main() -> Result<(), i32> {
                                                 } else {
                                                     package.update_to_version().unwrap().to_string()
                                                 })
+                                                .args(&registry_index_config)
                                                 .arg("--registry")
                                                 .arg(registry_name.as_ref());
                                             if let Some(ref j) = opts.jobs.as_ref() {
@@ -327,6 +345,7 @@ fn actual_main() -> Result<(), i32> {
                                                 .args(if opts.locked { Some("--locked") } else { None })
                                                 .arg("--version")
                                                 .arg(package.update_to_version().unwrap().to_string())
+                                                .args(&registry_index_config)
                                                 .arg("--registry")
                                                 .arg(registry_name.as_ref());
                                             if let Some(ref j) = opts.jobs.as_ref() {

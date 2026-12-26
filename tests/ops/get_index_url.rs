@@ -91,6 +91,23 @@ fn dead_end() {
 }
 
 
+#[test]
+fn crates_io_replacement_chain() {
+    use cargo_update::ops::is_crates_io_replacement;
+
+    for suffix in &["config", "config.toml"] {
+        let crates_file = prep_config("crates_io_replacement_chain", suffix);
+        assert!(is_crates_io_replacement(&crates_file, "alternative"));
+        assert!(is_crates_io_replacement(&crates_file, "tralternative"));
+        assert!(!is_crates_io_replacement(&crates_file, "sussy"));
+        assert!(!is_crates_io_replacement(&crates_file, "crates-io"));
+
+        fs::remove_file(crates_file.with_file_name(suffix)).unwrap();
+        assert!(!is_crates_io_replacement(&crates_file, "alternative"));
+    }
+}
+
+
 fn prep_config(subname: &str, suffix: &str) -> PathBuf {
     let td = temp_dir().join("cargo_update-test").join(format!("get_index_url-{}-{}", subname, suffix));
     let _ = fs::create_dir_all(&td);

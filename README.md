@@ -111,11 +111,11 @@ registry = "https://mirrors.sjtug.sjtu.edu.cn/git/crates.io-index"
 
 `cargo-update` resolves this to the deepest registry, and passes `--registry sjtu` to `cargo install`.
 This worked until roughly `nightly-2019-08-10`, but since `nightly-2019-09-10` due to a Cargo regression (or feature, but it's breaking without a major version bump, so)
-`--registry` looks into a different key, requiring this additional stanza to ensure correct updates:
-```toml
-[registries.sjtu]
-index = "https://mirrors.sjtug.sjtu.edu.cn/git/crates.io-index"
-```
+`--registry` looks into a different key, `[registries.<name>]`, instead of `[source.<name>]`.
+
+Since the resolved index URL is already known, `cargo-update` now injects it via
+`--config 'registries.sjtu.index="..."'` when calling `cargo install`, so no extra stanza in `~/.cargo/config.toml` is needed.
+Mirrors reached through `[source.crates-io] replace-with` are also recognised as crates.io mirrors, so the `cargo-binstall` fast path stays enabled for them.
 
 Confer the [initial implementation](https://github.com/nabijaczleweli/cargo-update/issues/107), [rewrite](https://github.com/nabijaczleweli/cargo-update/issues/128),
 [final broken testcase](https://github.com/nabijaczleweli/cargo-update/issues/137) and
