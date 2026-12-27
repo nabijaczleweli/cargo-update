@@ -641,7 +641,7 @@ impl GitRepoPackage {
                 cb.credentials(|a, b, c| creds(a, b, c));
                 bldr.fetch_options(fetch_options_from_proxy_url_and_callbacks(&self.url, http_proxy, cb));
                 if let Some(ref b) = self.branch.as_ref() {
-                    bldr.branch(b);
+                    bldr.branch(b)?;
                 }
 
                 bldr.bare(true);
@@ -2002,7 +2002,7 @@ fn proxy_options_from_proxy_url<'a>(repo_url: &str, proxy_url: &str) -> ProxyOpt
         }
     }
 
-    prx.url(&url);
+    prx.url(&url).expect("NUL in proxy URL");
     prx
 }
 
